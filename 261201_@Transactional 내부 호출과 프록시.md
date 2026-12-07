@@ -101,8 +101,86 @@ public class MemberService {
 - 런타임에 바이트코드를 생성하여 원본 클래스를 상속한 프록시 클래스를 만드는 라이브러리
 - `private`, `static`, `final`은 오버라이딩이 불가능해 AOP 적용이 안됨.
 
-### @Transactional
+# @Transactional
 
-자세히 알아보기
-클래스 단위 메서드 단위 뭐가 다른지
-옵션같은거
+## 선언 단위
+
+- 클래스 단위 -> 해당 클래스의 모든 `public` 메서드는 기본적으로 트랜잭션이 적용된다.
+- 메서드 단위 -> 해당 메서드만 적용
+- 둘 다 선언 -> 메서드의 설정이 우선
+
+## propagtion(전파 속성)
+
+- 기존 트랜잭션이 있을 때 새로운 메서드가 호출되면 어떻게 할지
+- `REQUIRED`(기본 값) 같은 트랜잭션을 공유
+- `REQUIRES_NEW` 기존 트랜잭션을 잠시 중단, 별도의 트랜잭션을 실행
+
+```java
+@Transactional
+public void order() {
+    payment();
+}
+
+@Transactional
+public void payment() {
+    // order의 트랜잭션에 참여
+}
+```
+
+```java
+@Transactional
+public void order() {
+    payment();
+}
+
+@Transactional(propagation = Propagation.REQUIRES_NEW)
+public void payment() {
+    // 별도의 트랜잭션 생성
+}
+```
+
+- `REQUIRED` 결제 실패 시 주문도 롤백
+- `REQUIRES_NEW` 결제 실패 시 주문은 남아 있을 수 있음(예외 처리 시)
+
+## 읽기 전용 트랜잭션
+
+- `read_only = true`
+- 읽기만 하는데 모두 트랜잭션을 붙이면 비용면에서 손해.
+- 변경감지를 최적화
+- 클래스 단위 true, 수정 메서드에 별도 선언으로 사용
+
+## rollbackFor
+
+- 어떤 예외가 발생 했을 때 롤백할지
+
+```java
+@Transactional(rollbackFor = Exception.class)
+public void join() throws Exception {
+
+    // 데이터 저장
+
+    throw new Exception();
+}
+```
+
+### 기본 정책
+
+- `RuntimeException/Error` : 롤백
+- `Exception (Checked Exception)` : 롤백하지 않음.
+- `Checked Exception`을 롤백하기 위한 옵션
+- 반대는 `noRollbackFor`
+
+## timeout
+
+```java
+@Transactional(timeout = 5)
+public void process() {
+    // 트랜잭션 제한 시간 5초
+}
+```
+
+- 트랜잭션 타임 아웃
+
+## isolation
+
+- 곧
